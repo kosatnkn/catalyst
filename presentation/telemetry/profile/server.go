@@ -3,7 +3,9 @@ package profile
 import (
 	"context"
 	"fmt"
+	"net"
 	"net/http"
+	"strconv"
 	"time"
 
 	// Blank import registers all pprof HTTP handlers on the default ServeMux:
@@ -51,7 +53,7 @@ func NewServer(cfg infra.ProfilerConfig, ctr *infra.Container) (Server, error) {
 	registerHandlers(mux)
 
 	httpSrv := &http.Server{
-		Addr:        fmt.Sprintf(":%d", cfg.Port),
+		Addr:        net.JoinHostPort(cfg.Host, strconv.Itoa(cfg.Port)),
 		Handler:     mux,
 		ReadTimeout: readTimeout,
 		// No WriteTimeout: pprof profile endpoints stream for N seconds, a
@@ -70,7 +72,7 @@ func NewServer(cfg infra.ProfilerConfig, ctr *infra.Container) (Server, error) {
 func (s *server) Start() error {
 	ctx := context.Background()
 
-	s.log.Info(ctx, fmt.Sprintf("starting profiling server on port %d", s.cfg.Port))
+	s.log.Info(ctx, fmt.Sprintf("starting profiling server on %s", s.httpSrv.Addr))
 	s.log.Debug(ctx, fmt.Sprintf("config values: %+v", s.cfg))
 	// Bind the listener eagerly so we can return a port-conflict error
 	// immediately rather than swallowing it in a goroutine.

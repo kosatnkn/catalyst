@@ -36,6 +36,7 @@ var confSettings = config.Settings{
 		// values here so that the service
 		// can be started with minimal config
 		"telemetry.profiler.enabled":     false,
+		"telemetry.profiler.host":        "127.0.0.1",
 		"telemetry.profiler.port":        6060,
 		"telemetry.profiler.readtimeout": 60,
 	},

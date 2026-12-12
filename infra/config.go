@@ -45,6 +45,10 @@ type Telemetry struct {
 }
 
 type ProfilerConfig struct {
+	// Host is the interface the profiling server binds to.
+	// Defaults to "127.0.0.1" so that the profiler is only reachable from inside the host/pod.
+	// Set it to "0.0.0.0" (or "") to listen on all interfaces (ex: to reach it through `docker run -p`).
+	Host string `mapstructure:"host"`
 	// Port is the port the pprof/metrics HTTP server listens on.
 	// Keep this on a non-public port (e.g. 6060) and never expose it externally.
 	Port int `yaml:"port" validate:"min=80,max=65535"`

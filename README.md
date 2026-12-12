@@ -138,6 +138,11 @@ This enables both live capture via `go tool pprof` and a quick plain-text runtim
 by accessing `/debug/stats` endpoint i.e. (http://localhost:6060/debug/stats).
 
 The server is lifecycle-managed identically to other servers in the service (Start/Stop) and can be disabled entirely via config with no code changes required.
+It binds to `127.0.0.1` by default, so it is not reachable from outside the host or pod unless `telemetry.profiler.host` is changed.
+
+> **NOTE:** The server only serves the following paths. The root (`/`) returns `404 page not found`.
+> - `/debug/pprof/`: index of all available profiles (http://127.0.0.1:6060/debug/pprof/)
+> - `/debug/stats`: plain-text runtime stats snapshot (http://127.0.0.1:6060/debug/stats)
 
 [More details here](./presentation/telemetry/profile/README.md)
 
