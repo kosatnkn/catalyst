@@ -1,29 +1,33 @@
 package rest
 
 import (
-	"github.com/gin-contrib/cors"
+	"fmt"
+
 	"github.com/gin-gonic/gin"
 	"github.com/kosatnkn/catalyst/v3/infra"
 )
 
-func newRouter(cfg infra.RESTConfig, ctr *infra.Container) *gin.Engine {
+func newRouter(cfg infra.RESTConfig, ctr *infra.Container) (*gin.Engine, error) {
 	configure(cfg, ctr)
 
 	router := gin.New()
+
 	// middleware
-	router.Use(
-		gin.Recovery(),
-		// NOTE: configure cors middleware as needed (https://github.com/gin-contrib/cors)
-		cors.Default(),
-		loggerMiddleware(ctr),
-	)
+	router.Use(gin.Recovery())
+	router.Use(loggerMiddleware(ctr))
+	// add CORS middleware
+	cors, err := corsMiddleware(cfg.CORS)
+	if err != nil {
+		return nil, fmt.Errorf("rest, newRouter: creation failure, %w", err)
+	}
+	router.Use(cors)
 
 	// api info handlers
 	registerInfoHandlers(router, ctr)
 	// usecase handlers
 	registerAccountHandlers(router, ctr)
 
-	return router
+	return router, nil
 }
 
 func registerInfoHandlers(router *gin.Engine, ctr *infra.Container) {

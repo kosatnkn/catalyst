@@ -29,7 +29,9 @@ var confSettings = config.Settings{
 		"app.drain":    "0s",
 		"rest.port":    8000,
 		"rest.release": false,
-		"log.level":    "INFO",
+		// NOTE: allows every origin, set the origins of your frontends in production
+		"rest.cors": []string{"*"},
+		"log.level": "INFO",
 		// NOTE: The profiling server is OPTIONAL
 		// if profiler is added, add sensible default
 		// values here so that the service

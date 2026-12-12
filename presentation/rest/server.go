@@ -51,14 +51,20 @@ func (s *Server) Start() error {
 	s.ctr.Logger.Debug(ctx, fmt.Sprintf("config values: %+v", s.cfg))
 
 	s.srv = &http.Server{
-		Addr:    fmt.Sprintf(":%d", s.cfg.Port),
-		Handler: newRouter(s.cfg, s.ctr).Handler(),
+		Addr: fmt.Sprintf(":%d", s.cfg.Port),
 		// NOTE: without timeouts a slow or idle client can hold a connection (and a goroutine) forever
 		ReadHeaderTimeout: readHeaderTimeout,
 		ReadTimeout:       readTimeout,
 		WriteTimeout:      writeTimeout,
 		IdleTimeout:       idleTimeout,
 	}
+
+	// register the gin router
+	router, err := newRouter(s.cfg, s.ctr)
+	if err != nil {
+		return err
+	}
+	s.srv.Handler = router.Handler()
 
 	// bind eagerly so a bind failure (ex: port already in use) is returned from Start
 	// deterministically, instead of racing a timer against the serve goroutine

@@ -7,6 +7,8 @@ app:
 rest:
   port: 8000      # optional; port used by the service to expose it's REST endpoints; default: 8000
   release: false  # optional; REST server running mode. set to 'true' in production; default: false
+  cors:           # optional; origins allowed to make cross-origin requests, "*" allows all, at least one origin is required; default: ["*"]
+  - "*"           # set the origins of your frontends in production (ex: "https://app.example.com", "https://*.example.com")
 log:
   level: INFO     # optional; log level used by the internal logger; values: [ERROR, WARN, INFO, DEBUG] default: INFO
 telemetry:

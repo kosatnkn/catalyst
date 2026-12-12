@@ -38,6 +38,12 @@ type RESTConfig struct {
 	// Denotes whether the server should run in release (production) mode or not.
 	// The server will run in debug mode when this is set to false.
 	Release bool `mapstructure:"release"`
+	// CORS is the list of origins allowed to make cross-origin requests to the REST server
+	// (ex: "https://app.example.com", "https://*.example.com").
+	// "*" allows every origin. At least one origin is required, the REST server fails to start on an empty list.
+	// Set this to the origins of your frontends in production.
+	// Through env, give a comma separated list (ex: CATALYST_REST_CORS="https://a.com,https://b.com").
+	CORS []string `mapstructure:"cors"`
 }
 
 type Telemetry struct {
