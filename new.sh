@@ -1,5 +1,6 @@
 #!/bin/bash
-set -e
+# NOTE: pipefail makes a failure anywhere in a pipeline (ex: curl in 'curl | tar') fail the script
+set -eo pipefail
 
 CATALYST_BASE="https://github.com/kosatnkn/catalyst"
 CATALYST_REF="<ph_ref>"
@@ -137,7 +138,7 @@ if [[ ${CONFIRM} = false ]]; then
 fi
 
 msg_ongoing "Switching to working directory '${WORKING_DIR}'..."
-cd ${WORKING_DIR}
+cd "${WORKING_DIR}"
 msg_done
 
 msg_ongoing "Creating project directory '${PROJECT_DIR}' in '${WORKING_DIR}'..."
@@ -145,18 +146,25 @@ if [[ -d "${PROJECT_DIR}" ]]; then
   msg_err "A directory with the name '${PROJECT_DIR}' already exists in '${WORKING_DIR}'"
   exit 1
 fi
-mkdir ${PROJECT_DIR}
+mkdir "${PROJECT_DIR}"
 msg_done
 
 # NOTE: it is very important that you change dir to project dir
 # safety gates are implemented to halt operation if it detects that you are not in the correct dir
-cd ${PROJECT_DIR}
+cd "${PROJECT_DIR}"
 PROJECT_PATH="$(pwd)"
 
 # get source
 msg_ongoing "Copying files from '${CATALYST_BASE}' to '$(pwd)'..."
 ensure_in_project_dir
-curl --silent --show-error --location "${CATALYST_BASE}/archive/${CATALYST_REF}.tar.gz" | tar --extract --gzip --strip-components=1
+# NOTE: '--fail' makes curl exit with an error on an HTTP error (ex: 404 for an unknown ref)
+# instead of piping the error page in to tar
+if ! curl --fail --silent --show-error --location "${CATALYST_BASE}/archive/${CATALYST_REF}.tar.gz" | tar --extract --gzip --strip-components=1; then
+  msg_err "Could not download '${CATALYST_REF}' from '${CATALYST_BASE}'"
+  # remove the project dir created above so that the script can be re-run
+  cd "${WORKING_DIR}" && rm -rf "${PROJECT_DIR}"
+  exit 1
+fi
 msg_done
 
 # remove dirs and files
@@ -171,6 +179,7 @@ REMOVE_LIST=(
   "new.sh"
 )
 for item in "${REMOVE_LIST[@]}"; do
+  # NOTE: intentionally unquoted so that glob patterns (ex: '*.drawio.*') expand
   rm -rf ${item} 2>/dev/null || true
   msg_success "Removed, '${item}'"
 done
@@ -184,11 +193,17 @@ sed -i '/^# >>> catalyst-only/,/^# <<< catalyst-only/d' Makefile && sed -i '${/^
 # github.com/kosatnkn/catalyst/v3 with <new_module_name>
 msg_ongoing "Updating go module and references..."
 ensure_in_project_dir
-file -i $(find . -type f ! -path "*/.git/*") | grep "text/" | cut -d: -f1 | while read -r file; do # NOTE: checks whether the file contains text
-  before=$(md5sum ${file})
+# NOTE: null delimited so that file names with spaces are handled
+find . -type f ! -path "*/.git/*" -print0 | while IFS= read -r -d '' file; do
+  # only touch text files
+  [[ "$(file --brief --mime-type "${file}")" == text/* ]] || continue
+
+  before=$(md5sum "${file}")
   sed -i -e "s#${CATALYST_MODULE}#${MODULE}#g" "${file}"
-  after=$(md5sum ${file})
-  [[ "${before}" != "${after}" ]] && msg_success "Updated, '${file}'"
+  after=$(md5sum "${file}")
+  if [[ "${before}" != "${after}" ]]; then
+    msg_success "Updated, '${file}'"
+  fi
 done
 
 # create necessary files
