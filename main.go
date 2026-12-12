@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"github.com/kosatnkn/catalyst-pkgs/config"
-	"github.com/kosatnkn/catalyst-pkgs/telemetry/log"
 	"github.com/kosatnkn/catalyst/v3/infra"
 	"github.com/kosatnkn/catalyst/v3/metadata"
 	"github.com/kosatnkn/catalyst/v3/presentation/rest"
@@ -189,7 +188,7 @@ func run() (retErr error) {
 
 // logErr logs the sent in error (through the logger, or stdout before the logger exists)
 // and returns it back.
-func logErr(ctx context.Context, l log.Logger, err error) error {
+func logErr(ctx context.Context, l infra.Logger, err error) error {
 	msg := infra.FormatMsg(err.Error())
 
 	if l == nil {
