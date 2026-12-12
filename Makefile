@@ -25,6 +25,7 @@ run-with-env: ## Run using environment variables
 	CATALYST_APP_MODE="DEBUG" \
 	CATALYST_APP_TIMEZONE="UTC" \
 	CATALYST_APP_WAIT="5s" \
+	CATALYST_APP_DRAIN="0s" \
 	CATALYST_REST_PORT=8000 \
 	CATALYST_LOG_LEVEL="INFO" \
 	CATALYST_DB_HOST="env_db_host" \

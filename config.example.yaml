@@ -3,6 +3,7 @@ app:
   mode: DEBUG     # optional; the mode the service running in; values: [DEBUG, PROD]; default: DEBUG
   timezone: UTC   # optional; the timezone the service is running in; default: UTC
   wait: 5s        # optional; graceful shutdown wait period for the whole service; default: 5s
+  drain: 0s       # optional; time to keep serving while reporting not ready after a terminate signal, before shutdown starts; e.g. 5s in kubernetes; default: 0s
 rest:
   port: 8000      # optional; port used by the service to expose it's REST endpoints; default: 8000
   release: false  # optional; REST server running mode. set to 'true' in production; default: false

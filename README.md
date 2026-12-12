@@ -126,9 +126,10 @@ The readiness updater keeps track of the state of critical components of the ser
 This can be used by readiness probes (i.e. in Kubernetes) to assess the health of the service.
 
 The implementation is straightforward.
-- The readiness updater is defined in `./infra/readiness.go`.
+- The readiness updater comes from `github.com/kosatnkn/catalyst-pkgs` (`infra/readiness/basic`), behind the `Readiness` interface in `./infra/contracts.go`.
 - It is loaded and configured while resolving the IoC container, you can find inline comments describing the process.
 - The created readiness object can be passed to other objects so that the central readiness state can be updated from within those objects. A sample update flow is written in `./persistence/postgres/account_retriever_postgres.go` which updates the readiness of the database adapter.
+- The service's own component, named after `app.name`, tracks the lifecycle of the service itself. It turns ready once every server has started, and not ready as soon as a terminate signal is received. The service then keeps serving for `app.drain` (set it to about `5s` in Kubernetes) so that the orchestrator stops routing new requests to it before it shuts down.
 
 ### 3.6 Profiler
 The profiling server exposes Go's `pprof` endpoints on a dedicated internal port, separate from the main REST server. It covers CPU usage, heap snapshots, goroutine traces, and allocation profiles.

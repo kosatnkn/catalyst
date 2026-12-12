@@ -27,6 +27,7 @@ var confSettings = config.Settings{
 		"app.mode":     "DEBUG",
 		"app.timezone": "UTC",
 		"app.wait":     "5s",
+		"app.drain":    "0s",
 		"rest.port":    8000,
 		"rest.release": false,
 		"log.level":    "INFO",
@@ -77,6 +78,10 @@ func run() (retErr error) {
 	wait, err := time.ParseDuration(cfg.App.Wait)
 	if err != nil {
 		return logErr(lCtx, nil, fmt.Errorf("main, run: invalid app wait duration %q, %w", cfg.App.Wait, err))
+	}
+	drain, err := time.ParseDuration(cfg.App.Drain)
+	if err != nil {
+		return logErr(lCtx, nil, fmt.Errorf("main, run: invalid app drain duration %q, %w", cfg.App.Drain, err))
 	}
 
 	// a single deadline (`app.wait`) shared by every teardown step
@@ -145,6 +150,9 @@ func run() (retErr error) {
 	}()
 
 	// mark service as ready to accept connections
+	// NOTE: the service's own readiness component is named after `app.name`,
+	// so `/readyz` reports not ready until every server has started
+	ctr.Readiness.SetReadiness(cfg.App.Name, true)
 	ctr.Logger.Info(lCtx, fmt.Sprintf("ready to accept connections on port %d", cfg.Rest.Port))
 
 	// block until a registered signal is received or a server fails
@@ -155,6 +163,15 @@ func run() (retErr error) {
 		// restore default signal behaviour so a second Ctrl+C force quits a hung shutdown
 		stop()
 		ctr.Logger.Info(lCtx, fmt.Sprintf("stopping service, %v", context.Cause(sigCtx)))
+
+		// report not ready first, so that the orchestrator (ex: Kubernetes) stops routing new requests here,
+		// then keep serving for the drain period while that change propagates, before the teardown defers run
+		// NOTE: `app.drain` is spent before `app.wait` starts, keep both together below the orchestrator's grace period
+		ctr.Readiness.SetReadiness(cfg.App.Name, false)
+		if drain > 0 {
+			ctr.Logger.Info(lCtx, fmt.Sprintf("draining for %s before shutdown", drain))
+			time.Sleep(drain)
+		}
 	case serr := <-restSrv.Err():
 		return logErr(lCtx, ctr.Logger, fmt.Errorf("main, run: REST server failed, %w", serr))
 	case serr := <-profSrv.Err():

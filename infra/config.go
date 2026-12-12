@@ -25,6 +25,11 @@ type AppConfig struct {
 	// i.e. "300ms", "1.5h", or "2h45m".
 	// Valid time units are "ns", "us" (or "µs"), "ms", "s", "m", "h".
 	Wait string `mapstructure:"wait"`
+	// The time duration the service keeps serving after a terminate signal is received while reporting
+	// not ready through `/readyz`, so that the orchestrator stops routing new requests to it before the teardown begins.
+	// It is spent before `Wait` starts. Set it to "0s" to begin the teardown immediately (ex: local development).
+	// Same format as `Wait`.
+	Drain string `mapstructure:"drain"`
 }
 
 type RESTConfig struct {
