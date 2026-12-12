@@ -3,7 +3,6 @@ package rest
 import (
 	"context"
 	"fmt"
-	"strings"
 
 	"github.com/gin-gonic/gin"
 	"github.com/kosatnkn/catalyst/v3/infra"
@@ -16,16 +15,11 @@ func configure(cfg infra.RESTConfig, ctr *infra.Container) {
 	}
 
 	// set logging format of debug messages
+	// NOTE: gin sends a printf style format with its args,
+	// so format them together and flatten the result to keep the log line JSON friendly
 	gin.DebugPrintFunc = func(format string, values ...any) {
-		if len(format) > 0 {
-			ctr.Logger.Debug(context.Background(), format)
-		}
-		if len(values) > 0 {
-			var msgs []string
-			for msg := range values {
-				msgs = append(msgs, fmt.Sprintf("%v", msg))
-			}
-			ctr.Logger.Debug(context.Background(), strings.Join(msgs, ","))
+		if msg := infra.FormatMsg(fmt.Sprintf(format, values...)); msg != "" {
+			ctr.Logger.Debug(context.Background(), msg)
 		}
 	}
 
