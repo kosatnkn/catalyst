@@ -21,31 +21,10 @@ func withPagination(query string, paging map[string]uint32) string {
 	return fmt.Sprintf("%s LIMIT %d OFFSET %d", query, size, (page-1)*size)
 }
 
-// allowedFiltersOnly returns the subset of filters that is allowed to be used with queries.
-// This is to prevent injection of unknown filters.
+// whereRegex matches a `WHERE` keyword in a query (case insensitive).
 //
-// Deprecated: Using direct check to determine whether the key is allowed.
-func allowedFiltersOnly(filters map[string]any, allowedKeys []string) map[string]any {
-	// initialize the result map
-	fts := make(map[string]any)
-
-	// build a lookup set for O(1) key checks
-	// NOTE: Converting the slice in to a map reduces the key check complexity from O(n) per check to O(1) per check.
-	// `struct{}` takes zero bytes of memory, so `map[string]struct{}` is memory-efficient.
-	allowed := make(map[string]struct{}, len(allowedKeys))
-	for _, k := range allowedKeys {
-		allowed[k] = struct{}{}
-	}
-
-	// copy only allowed keys
-	for k, v := range filters {
-		if _, ok := allowed[k]; ok {
-			fts[k] = v
-		}
-	}
-
-	return fts
-}
+// NOTE: compiled once at package init instead of on every appendToQuery call.
+var whereRegex = regexp.MustCompile(`(?i)\bWHERE\b`)
 
 // appendToQuery appends the queryPart to the query using the joiner.
 func appendToQuery(query, joiner, queryPart string) (string, error) {
@@ -55,8 +34,7 @@ func appendToQuery(query, joiner, queryPart string) (string, error) {
 	}
 
 	// if query has a where append joiner + ` ` + queryPart
-	regex := regexp.MustCompile(`(?i)\bWHERE\b`)
-	if regex.MatchString(query) {
+	if whereRegex.MatchString(query) {
 		return fmt.Sprintf(`%s %s %s`, query, joiner, queryPart), nil
 	}
 
