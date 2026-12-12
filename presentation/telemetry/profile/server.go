@@ -41,7 +41,7 @@ func NewServer(cfg infra.ProfilerConfig, ctr *infra.Container) (Server, error) {
 		return &nopServer{}, nil
 	}
 	if cfg.Port <= 0 {
-		return nil, fmt.Errorf("telemetry: invalid port %d", cfg.Port)
+		return nil, fmt.Errorf("profile, NewServer: invalid port %d", cfg.Port)
 	}
 
 	readTimeout := time.Duration(cfg.ReadTimeout) * time.Second
@@ -68,17 +68,18 @@ func NewServer(cfg infra.ProfilerConfig, ctr *infra.Container) (Server, error) {
 }
 
 // Start binds the port and starts serving in the background.
-// It blocks briefly to verify the listener is healthy before returning.
+// A bind failure (ex: port already in use) is returned straight away. A serve failure after that is
+// delivered through Err().
 func (s *server) Start() error {
 	ctx := context.Background()
 
 	s.log.Info(ctx, fmt.Sprintf("starting profiling server on %s", s.httpSrv.Addr))
 	s.log.Debug(ctx, fmt.Sprintf("config values: %+v", s.cfg))
-	// Bind the listener eagerly so we can return a port-conflict error
-	// immediately rather than swallowing it in a goroutine.
-	ln, err := newListener(s.httpSrv.Addr)
+	// bind eagerly so a bind failure (ex: port already in use) is returned from Start
+	// instead of being swallowed in the serve goroutine
+	ln, err := net.Listen("tcp", s.httpSrv.Addr)
 	if err != nil {
-		return fmt.Errorf("profile: Start, failed to bind to port %s, %w", s.httpSrv.Addr, err)
+		return fmt.Errorf("profile, Start: failed to bind to %s, %w", s.httpSrv.Addr, err)
 	}
 
 	s.errs = make(chan error, 1)
@@ -86,7 +87,7 @@ func (s *server) Start() error {
 		// Stop() causes ErrServerClosed, which is expected and ignored.
 		// Anything else is unrecoverable and is surfaced through Err().
 		if err := s.httpSrv.Serve(ln); err != nil && err != http.ErrServerClosed {
-			s.errs <- fmt.Errorf("profile: serve error, %w", err)
+			s.errs <- fmt.Errorf("profile, Serve: %w", err)
 		}
 	}()
 
