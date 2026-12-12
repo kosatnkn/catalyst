@@ -8,17 +8,26 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
+// Paging limits.
+// NOTE: maxPageSize bounds how many rows a single request can ask for, adjust it to suit your endpoints.
+const (
+	defaultPageSize = 10
+	maxPageSize     = 100
+)
+
 // paging extracts pagination data from the provided param and send it as a map.
 //
 //	This function expects 'paging' to be in the following formats.
 //	<url>?paging={"page":1,"size":10}
 //	<url>?paging={"page":1}  // 'size' defaults to 10
 //	<url>?paging={"size":10} // 'page' defaults to 1
+//
+//	'page' must be at least 1 and 'size' must be between 1 and maxPageSize.
 func paging(ctx *gin.Context) (map[string]uint32, error) {
 	// default paging
 	paging := map[string]uint32{
 		"page": 1,
-		"size": 10,
+		"size": defaultPageSize,
 	}
 
 	p := ctx.Query("paging")
@@ -35,8 +44,15 @@ func paging(ctx *gin.Context) (map[string]uint32, error) {
 		case "page", "size":
 			paging[k] = v
 		default:
-			return paging, fmt.Errorf("rest: invalid key '%s' in paging, only accept 'page', 'size", k)
+			return paging, fmt.Errorf("rest: invalid key '%s' in paging, only accept 'page', 'size'", k)
 		}
+	}
+
+	if paging["page"] < 1 {
+		return paging, fmt.Errorf("rest: invalid 'page' %d in paging, must be at least 1", paging["page"])
+	}
+	if paging["size"] < 1 || paging["size"] > maxPageSize {
+		return paging, fmt.Errorf("rest: invalid 'size' %d in paging, must be between 1 and %d", paging["size"], maxPageSize)
 	}
 
 	return paging, nil

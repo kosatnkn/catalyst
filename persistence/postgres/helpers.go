@@ -8,12 +8,17 @@ import (
 )
 
 // withPagination adds pagination to the query.
+//
+// NOTE: it reads the paging map without changing it, since the map belongs to the caller.
 func withPagination(query string, paging map[string]uint32) string {
-	if paging["page"] == 0 {
-		paging["page"] = 1
+	page := uint64(paging["page"])
+	if page == 0 {
+		page = 1
 	}
+	size := uint64(paging["size"])
 
-	return fmt.Sprintf("%s LIMIT %d OFFSET %d", query, paging["size"], (paging["page"]-1)*paging["size"])
+	// uint64 so that a large page number can not overflow the offset
+	return fmt.Sprintf("%s LIMIT %d OFFSET %d", query, size, (page-1)*size)
 }
 
 // allowedFiltersOnly returns the subset of filters that is allowed to be used with queries.
