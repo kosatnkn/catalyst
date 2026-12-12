@@ -51,11 +51,11 @@ type ProfilerConfig struct {
 	Host string `mapstructure:"host"`
 	// Port is the port the pprof/metrics HTTP server listens on.
 	// Keep this on a non-public port (e.g. 6060) and never expose it externally.
-	Port int `yaml:"port" validate:"min=80,max=65535"`
+	Port int `mapstructure:"port" validate:"min=80,max=65535"`
 	// Enabled allows the telemetry server to be turned off entirely (e.g. in prod
 	// environments where you rely on an external profiler instead).
-	Enabled bool `yaml:"enabled"`
-	// ReadTimeoutSeconds is the HTTP read timeout for the telemetry server.
+	Enabled bool `mapstructure:"enabled"`
+	// ReadTimeout is the HTTP read timeout for the telemetry server, in seconds.
 	// Keep it high enough for long-running pprof captures (30s CPU profiles, etc.)
-	ReadTimeout int `yaml:"readtimeout"`
+	ReadTimeout int `mapstructure:"readtimeout"`
 }

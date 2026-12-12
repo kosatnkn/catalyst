@@ -14,7 +14,7 @@ telemetry:
     enabled: true   # optional; enable/expose profiling info; default: false
     host: 127.0.0.1 # optional; interface the profiler binds to, use 0.0.0.0 to expose it outside the host/container; default: 127.0.0.1
     port: 6060      # optional; port used by the service to expose it's profiling endpoints; default: 6060
-    readtimeout: 60 # optional:
+    readtimeout: 60 # optional; HTTP read timeout in seconds, keep it above the longest CPU capture; default: 60
 
 # Following configurations varies depending on what other configurations are needed for the service.
 # The following configuration is used for demonstration purposes. It reflects to the config structure used by the
