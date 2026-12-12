@@ -5,8 +5,23 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"time"
 
 	"github.com/kosatnkn/catalyst/v3/infra"
+)
+
+// Connection timeouts of the REST server.
+// Adjust these to suit your endpoints (ex: raise writeTimeout for slow handlers or large responses).
+const (
+	// time allowed to read the request headers, guards against Slowloris style attacks
+	readHeaderTimeout = 5 * time.Second
+	// time allowed to read the whole request, including the body
+	readTimeout = 15 * time.Second
+	// time allowed from the end of reading the request headers to the end of writing the response
+	// NOTE: this does not cancel the handler, it only cuts off the response
+	writeTimeout = 30 * time.Second
+	// time a keep-alive connection is kept open waiting for the next request
+	idleTimeout = 60 * time.Second
 )
 
 type Server struct {
@@ -38,6 +53,11 @@ func (s *Server) Start() error {
 	s.srv = &http.Server{
 		Addr:    fmt.Sprintf(":%d", s.cfg.Port),
 		Handler: newRouter(s.cfg, s.ctr).Handler(),
+		// NOTE: without timeouts a slow or idle client can hold a connection (and a goroutine) forever
+		ReadHeaderTimeout: readHeaderTimeout,
+		ReadTimeout:       readTimeout,
+		WriteTimeout:      writeTimeout,
+		IdleTimeout:       idleTimeout,
 	}
 
 	// bind eagerly so a bind failure (ex: port already in use) is returned from Start
