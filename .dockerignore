@@ -19,6 +19,12 @@ catalyst
 /vendor
 glide.lock
 
+# Local config and secrets
+# NOTE: keep them out of the build context so that they never end up in an image layer or the build cache
+config.yaml
+.env
+.env.*
+
 # AI agent instructions and local config
 AGENTS.md
 CLAUDE.md
