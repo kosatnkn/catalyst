@@ -1,7 +1,6 @@
 package infra
 
 import (
-	"errors"
 	"fmt"
 
 	rd "github.com/kosatnkn/catalyst-pkgs/infra/readiness/basic"
@@ -31,7 +30,7 @@ func NewResolvedContainer(cfg Config) (*Container, error) {
 
 	// logger
 	if c.Logger, err = lg.NewLoggerJSON(cfg.Log); err != nil {
-		return nil, errors.Join(errors.New("container: error creating logger"), err)
+		return nil, fmt.Errorf("container, NewResolvedContainer: error creating logger, %w", err)
 	}
 
 	// readiness
@@ -40,7 +39,7 @@ func NewResolvedContainer(cfg Config) (*Container, error) {
 
 	// database
 	if c.DBAdapter, err = pg.NewDatabaseAdapterPostgres(cfg.Database); err != nil {
-		return nil, errors.Join(errors.New("container: error creating postgres adapter"), err)
+		return nil, fmt.Errorf("container, NewResolvedContainer: error creating postgres adapter, %w", err)
 	}
 	c.Readiness.RegisterCheckerFn(
 		c.DBAdapter.Identity(), // NOTE: reference the component identifier from one place

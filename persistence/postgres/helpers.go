@@ -51,7 +51,7 @@ func allowedFiltersOnly(filters map[string]any, allowedKeys []string) map[string
 func appendToQuery(query, joiner, queryPart string) (string, error) {
 	// the joiner should be either `AND` or `OR`
 	if !(joiner == `AND` || joiner == `OR`) {
-		return "", fmt.Errorf(`postgres-helper-appendtoquery: joiner should be either 'AND' or 'OR'`)
+		return "", fmt.Errorf(`postgres, appendToQuery: joiner should be either 'AND' or 'OR'`)
 	}
 
 	// if query has a where append joiner + ` ` + queryPart
@@ -72,7 +72,7 @@ func countQuery(query string) string {
 func to[T any](in any, idx int) (T, error) {
 	out, ok := in.(T)
 	if !ok {
-		return out, fmt.Errorf("postgres-helper-to: row (%d) invalid data type %T", idx, in)
+		return out, fmt.Errorf("postgres, to: row (%d) invalid data type %T", idx, in)
 	}
 
 	return out, nil

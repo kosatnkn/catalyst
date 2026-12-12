@@ -2,7 +2,6 @@ package rest
 
 import (
 	"encoding/json"
-	"errors"
 	"fmt"
 
 	"github.com/gin-gonic/gin"
@@ -37,22 +36,22 @@ func paging(ctx *gin.Context) (map[string]uint32, error) {
 
 	var pgn map[string]uint32
 	if err := json.Unmarshal([]byte(p), &pgn); err != nil {
-		return paging, errors.Join(errors.New("rest: error unmarshaling 'paging' from query param"), err)
+		return paging, fmt.Errorf("rest, paging: error unmarshaling 'paging' from query param, %w", err)
 	}
 	for k, v := range pgn {
 		switch k {
 		case "page", "size":
 			paging[k] = v
 		default:
-			return paging, fmt.Errorf("rest: invalid key '%s' in paging, only accept 'page', 'size'", k)
+			return paging, fmt.Errorf("rest, paging: invalid key '%s' in paging, only accept 'page', 'size'", k)
 		}
 	}
 
 	if paging["page"] < 1 {
-		return paging, fmt.Errorf("rest: invalid 'page' %d in paging, must be at least 1", paging["page"])
+		return paging, fmt.Errorf("rest, paging: invalid 'page' %d in paging, must be at least 1", paging["page"])
 	}
 	if paging["size"] < 1 || paging["size"] > maxPageSize {
-		return paging, fmt.Errorf("rest: invalid 'size' %d in paging, must be between 1 and %d", paging["size"], maxPageSize)
+		return paging, fmt.Errorf("rest, paging: invalid 'size' %d in paging, must be between 1 and %d", paging["size"], maxPageSize)
 	}
 
 	return paging, nil
@@ -72,7 +71,7 @@ func filters(ctx *gin.Context) (map[string]any, error) {
 	}
 
 	if err := json.Unmarshal([]byte(f), &filters); err != nil {
-		return filters, errors.Join(errors.New("rest: error unmarshaling filters from query param"), err)
+		return filters, fmt.Errorf("rest, filters: error unmarshaling 'filters' from query param, %w", err)
 	}
 
 	return filters, nil

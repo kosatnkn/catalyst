@@ -64,6 +64,8 @@ Each resource is torn down by a `defer` placed right after it's created, so the 
 
 **Readiness:** `/readyz` reports on the `Readiness` object built in the container. Components register a checker by their `Identity()` string, for example the DB adapter's ping. To mark a component not-ready at runtime, pipe its errors through `withDBReadinessCheck` (one helper in `persistence/postgres/helpers.go`, another in `domain/usecases/helpers.go`). That helper calls `IsReadinessFail` and then `SetReadiness(identity, false)`. Only pass `Readiness` into objects that need that tracking. A use case that wraps work in `tx.WrapInTx` must also receive `Readiness` and check the transaction error itself. The `/readyz` handler logs only when the overall state changes (Info when ready, Warn when not ready) and logs at Debug otherwise, so probes don't flood the logs.
 
+**Errors:** wrap a cause with `fmt.Errorf("pkg, Func: message, %w", err)`, so the error stays on one line and `errors.Is`/`errors.As` still work. Use `errors.Join` only to collect independent errors, for example the teardown errors in `run`.
+
 **Logging:** `infra.FormatMsg` flattens newlines and tabs to keep log lines JSON-friendly. REST handlers don't log errors directly: they call `bindErrorToCtx(ctx, err, status)`, and the logger middleware logs the error.
 
 **Request context:** handlers pass `ctx.Request.Context()` (not `context.Background()` or the `*gin.Context` itself) to use cases and to the logger, so cancellation and request scoped values reach the lower layers.
