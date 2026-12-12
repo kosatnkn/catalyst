@@ -165,10 +165,12 @@ func run() (retErr error) {
 	// Whenever a critical resource is created we do the destruction of that resource
 	// right after the creation with a `defer`. So when `run` returns (normally or with an error)
 	// it will destroy all attached resources properly, and `main` exits non zero on error.
+	// Keep in mind that `defer`s execute in LIFO (Last In First Out) order when spinning up resources.
 	return nil
 }
 
-// logErr logs the error (through the logger, or stdout before the logger exists) and returns it.
+// logErr logs the sent in error (through the logger, or stdout before the logger exists)
+// and returns it back.
 func logErr(ctx context.Context, l log.Logger, err error) error {
 	msg := infra.FormatMsg(err.Error())
 
