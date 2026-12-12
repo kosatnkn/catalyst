@@ -1,7 +1,6 @@
 package rest
 
 import (
-	"context"
 	"fmt"
 
 	"github.com/gin-gonic/gin"
@@ -11,7 +10,7 @@ import (
 func loggerMiddleware(ctr *infra.Container) gin.HandlerFunc {
 	return gin.LoggerWithFormatter(func(params gin.LogFormatterParams) string {
 		if params.ErrorMessage != "" {
-			ctr.Logger.Error(context.Background(),
+			ctr.Logger.Error(params.Request.Context(),
 				fmt.Sprintf("method: %s, status: %d, path: %s, err: %s",
 					params.Method,
 					params.StatusCode,
@@ -22,7 +21,7 @@ func loggerMiddleware(ctr *infra.Container) gin.HandlerFunc {
 			return ""
 		}
 
-		ctr.Logger.Debug(context.Background(),
+		ctr.Logger.Debug(params.Request.Context(),
 			fmt.Sprintf("method: %s, status: %d, path: %s",
 				params.Method,
 				params.StatusCode,

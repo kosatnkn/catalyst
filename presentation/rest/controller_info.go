@@ -43,12 +43,12 @@ func (c *infoController) Ready(ctx *gin.Context) {
 
 	if c.ctr.Readiness.Ready() {
 		snapshot = fmt.Sprintf("ready: [%s]", c.ctr.Readiness.String())
-		c.ctr.Logger.Info(ctx, snapshot)
+		c.ctr.Logger.Info(ctx.Request.Context(), snapshot)
 		ctx.String(http.StatusOK, snapshot)
 		return
 	}
 
 	snapshot = fmt.Sprintf("not ready: [%s]", c.ctr.Readiness.String())
-	c.ctr.Logger.Warn(ctx, snapshot)
+	c.ctr.Logger.Warn(ctx.Request.Context(), snapshot)
 	ctx.String(http.StatusServiceUnavailable, snapshot)
 }

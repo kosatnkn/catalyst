@@ -1,7 +1,6 @@
 package rest
 
 import (
-	"context"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
@@ -41,7 +40,7 @@ func (c *accountController) Get(ctx *gin.Context) {
 	}
 
 	// pass on to the usecase
-	data, err := c.accounts.GetAccounts(context.Background(), filters, paging)
+	data, err := c.accounts.GetAccounts(ctx.Request.Context(), filters, paging)
 	if err != nil {
 		bindErrorToCtx(ctx, err, http.StatusBadRequest)
 		return
@@ -65,7 +64,7 @@ func (c *accountController) Create(ctx *gin.Context) {
 	}
 
 	// pass on to the usecase
-	data, err := c.accounts.CreateAccount(context.Background(), a)
+	data, err := c.accounts.CreateAccount(ctx.Request.Context(), a)
 	if err != nil {
 		bindErrorToCtx(ctx, err, http.StatusBadRequest)
 		return
