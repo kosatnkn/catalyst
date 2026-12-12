@@ -87,6 +87,8 @@ defer func() {
 
 ## Endpoints
 
+Only the endpoints below are served. The root (`/`) redirects to `/debug/pprof/`, and any other path returns `404`.
+
 ### `GET /debug/pprof/`
 Index page listing all available profiles. Start here.
 ```bash

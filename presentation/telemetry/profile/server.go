@@ -5,22 +5,12 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	// NOTE: importing pprof also registers its handlers on http.DefaultServeMux (in its init) and that cannot be
+	// avoided. Nothing in this service serves DefaultServeMux, so those registrations are never reachable.
+	"net/http/pprof"
+	"runtime"
 	"strconv"
 	"time"
-
-	// Blank import registers all pprof HTTP handlers on the default ServeMux:
-	//   /debug/pprof/
-	//   /debug/pprof/cmdline
-	//   /debug/pprof/profile   (CPU — use ?seconds=N)
-	//   /debug/pprof/symbol
-	//   /debug/pprof/trace
-	//   /debug/pprof/heap
-	//   /debug/pprof/goroutine
-	//   /debug/pprof/allocs
-	//   /debug/pprof/block
-	//   /debug/pprof/mutex
-	_ "net/http/pprof"
-	"runtime"
 
 	"github.com/kosatnkn/catalyst/v3/infra"
 )
@@ -117,17 +107,23 @@ func (s *server) Stop(ctx context.Context) error {
 }
 
 // registerHandlers attaches all telemetry endpoints to mux.
-// pprof handlers are already registered on http.DefaultServeMux via the blank
-// import above; we re-register them explicitly on our own mux so we're not
-// sharing DefaultServeMux with anything else in the binary.
+// Every handler is registered explicitly on this server's own mux, so only the endpoints listed here are served.
 func registerHandlers(mux *http.ServeMux) {
-	// pprof — re-register from DefaultServeMux so our isolated mux gets them.
-	// The blank import populates DefaultServeMux; we proxy through to keep our
-	// mux self-contained.
-	mux.Handle("/debug/pprof/", http.DefaultServeMux)
+	// pprof, the same set of handlers that net/http/pprof registers on http.DefaultServeMux
+	// NOTE: Index also serves the named profiles (heap, goroutine, allocs, block, mutex, threadcreate)
+	// under /debug/pprof/<name>
+	mux.HandleFunc("/debug/pprof/", pprof.Index)
+	mux.HandleFunc("/debug/pprof/cmdline", pprof.Cmdline)
+	mux.HandleFunc("/debug/pprof/profile", pprof.Profile) // CPU profile, use ?seconds=N
+	mux.HandleFunc("/debug/pprof/symbol", pprof.Symbol)
+	mux.HandleFunc("/debug/pprof/trace", pprof.Trace) // execution trace, use ?seconds=N
 
-	// Runtime stats endpoint — human-readable, no tooling required.
+	// runtime stats, human readable, no tooling required
 	mux.HandleFunc("/debug/stats", runtimeStatsHandler)
+
+	// redirect the bare root to the pprof index
+	// NOTE: `{$}` matches `/` exactly, so any other unknown path still returns 404
+	mux.Handle("/{$}", http.RedirectHandler("/debug/pprof/", http.StatusFound))
 }
 
 // runtimeStatsHandler writes a plain-text snapshot of runtime memory and
