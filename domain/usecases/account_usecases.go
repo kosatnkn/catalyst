@@ -58,5 +58,16 @@ func (u *AccountUseCases) CreateAccount(ctx context.Context, acc entities.Accoun
 		return u.persister.Create(ctx, acc)
 	})
 
-	return a.(entities.Account), withDBReadinessCheck(u.tx, u.ready, txErr)
+	// run the tx error through the readiness check before using the result,
+	// because WrapInTx returns a nil result whenever it fails
+	if err := withDBReadinessCheck(u.tx, u.ready, txErr); err != nil {
+		return entities.Account{}, err
+	}
+
+	created, ok := a.(entities.Account)
+	if !ok {
+		return entities.Account{}, fmt.Errorf("usecases, CreateAccount: unexpected result type %T", a)
+	}
+
+	return created, nil
 }
