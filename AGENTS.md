@@ -38,18 +38,18 @@ The layers and the direction of dependencies:
   - `usecases/`: the logic itself.
   - `boundary/`: interfaces the domain needs, such as `AccountRetriever`, `AccountPersister`, `DatabaseTx` and `Readiness`.
 
-  Use cases depend only on `boundary` interfaces. Persistence implements them (dependency inversion).
+  Use cases depend only on `boundary` interfaces. Persistence implements them (dependency inversion). Nothing under `domain/` may import `infra`, `persistence` or `presentation`; `domain/usecases/layering_test.go` fails the build if it does.
 - **`infra/`**: lowest-level wiring.
   - `config.go`: the master `Config` struct. Its `mapstructure` tags define the `config.yaml` shape *and* the env var names.
   - `container.go`: a hand-written IoC `Container`.
   - `contracts.go`: the `Logger` and `Readiness` interfaces.
 - **`persistence/`**: everything to do with data access. `contracts.go` defines `DatabaseAdapter`. Implementations such as `persistence/postgres/` implement the domain `boundary` interfaces, and all storage details must stay inside this layer.
 - **`presentation/`**: outward-facing servers.
-  - `rest/`: Gin. `routes.go` registers the handlers. Controllers build their use cases from the container.
+  - `rest/`: Gin. `routes.go` registers the handlers. Controllers pull the boundary implementations out of the container and pass them to the use case constructors.
   - `telemetry/profile/`: an optional pprof server, toggled by config.
   - `grpc/`, `graphql/` and `websocket/`: placeholders that hold only READMEs.
 
-**Adding a feature, end to end:** add the entity, then the boundary interface(s), then the use case (which takes `*infra.Container` and pulls out the boundary deps). Next, write the persistence implementation and wire it into `Container` and `NewResolvedContainer`. Finally, add the controller and register its routes in `rest/routes.go`.
+**Adding a feature, end to end:** add the entity, then the boundary interface(s), then the use case (its constructor takes only the `boundary` interfaces it needs, ex: `NewAccountUseCases(tx, ready, retriever, persister)`). Next, write the persistence implementation and wire it into `Container` and `NewResolvedContainer`. Finally, add the controller and register its routes in `rest/routes.go`.
 
 **Startup and shutdown (`main.go`):** `main` only calls `run()`, which holds the whole startup and shutdown body. The steps run in this order:
 1. `config.Parse(infra.Config{}, confSettings)` runs. It takes its defaults from the package-level `confSettings` in `main.go`, and uses the env prefix `CATALYST`. For example, `db.host` becomes `CATALYST_DB_HOST`.

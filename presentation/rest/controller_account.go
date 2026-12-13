@@ -20,7 +20,10 @@ type accountController struct {
 
 func newAccountController(ctr *infra.Container) *accountController {
 	return &accountController{
-		accounts: usecases.NewAccountUseCases(ctr),
+		accounts: usecases.NewAccountUseCases(ctr.DBAdapter,
+			ctr.Readiness,
+			ctr.AccountRetriever,
+			ctr.AccountPersister),
 	}
 }
 

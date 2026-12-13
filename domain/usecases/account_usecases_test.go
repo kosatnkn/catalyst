@@ -153,7 +153,7 @@ func TestCreateAccount(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			ready := &fakeReadiness{}
-			u := &AccountUseCases{tx: tc.tx, ready: ready, retriever: tc.retriever, persister: tc.persister}
+			u := NewAccountUseCases(tc.tx, ready, tc.retriever, tc.persister)
 
 			got, err := u.CreateAccount(context.Background(), entities.Account{Owner: "alice"})
 
@@ -194,7 +194,7 @@ func TestCreateAccount(t *testing.T) {
 // before creating the account.
 func TestCreateAccountChecksForExistingOwner(t *testing.T) {
 	retriever := &fakeRetriever{}
-	u := &AccountUseCases{tx: &fakeTx{}, ready: &fakeReadiness{}, retriever: retriever, persister: &fakePersister{}}
+	u := NewAccountUseCases(&fakeTx{}, &fakeReadiness{}, retriever, &fakePersister{})
 
 	if _, err := u.CreateAccount(context.Background(), entities.Account{Owner: "alice"}); err != nil {
 		t.Fatalf("CreateAccount() unexpected error: %v", err)
@@ -212,7 +212,7 @@ func TestCreateAccountChecksForExistingOwner(t *testing.T) {
 func TestGetAccounts(t *testing.T) {
 	want := []entities.Account{{ID: 1, Owner: "alice"}, {ID: 2, Owner: "bob"}}
 	retriever := &fakeRetriever{accounts: want}
-	u := &AccountUseCases{tx: &fakeTx{}, ready: &fakeReadiness{}, retriever: retriever, persister: &fakePersister{}}
+	u := NewAccountUseCases(&fakeTx{}, &fakeReadiness{}, retriever, &fakePersister{})
 
 	filters := map[string]any{"owner": "alice"}
 	paging := map[string]uint32{"page": 2, "size": 5}
