@@ -23,8 +23,10 @@ run-with-env: ## Run using environment variables
 
 	CATALYST_APP_NAME="env_app_name" \
 	CATALYST_APP_MODE="DEBUG" \
-	CATALYST_APP_PORT=8000 \
-	CATALYST_APP_TIMEZONE="UTF" \
+	CATALYST_APP_TIMEZONE="UTC" \
+	CATALYST_APP_WAIT="5s" \
+	CATALYST_APP_DRAIN="0s" \
+	CATALYST_REST_PORT=8000 \
 	CATALYST_LOG_LEVEL="INFO" \
 	CATALYST_DB_HOST="env_db_host" \
 	CATALYST_DB_PORT=5432 \
@@ -40,16 +42,23 @@ run-in-docker: docker-build
 	docker run --name catalyst-test-api --rm -p 8000:8000 kosatnkn/catalyst-test-api:latest
 
 .PHONY: test
-test: ## Run tests
-	go test -covermode=count -coverpkg=./... -coverprofile=cover.out ./...
+test: ## Run tests with the race detector
+	@./metadata/set_metadata.sh $$(pwd) \
+	&& go test -race -covermode=atomic -coverpkg=./... -coverprofile=cover.out ./...
+
+.PHONY: lint
+lint: ## Run go vet and golangci-lint (needs golangci-lint v2, https://golangci-lint.run/docs/welcome/install/)
+	@./metadata/set_metadata.sh $$(pwd) \
+	&& go vet ./... \
+	&& golangci-lint run ./...
 
 .PHONY: mock
-mock: ## Spin up a mock API using the OpenAPI document
-	docker run --init --name catalyst_mock -it --rm -v $$(pwd)/docs/api:/tmp -p 8000:4010 stoplight/prism mock -h 0.0.0.0 "/tmp/openapi.yaml"
+mock: ## Spin up a mock API using the OpenAPI document (docs/api/openapi.yaml) on port 8000
+# NOTE: '-m false' turns off Prism's multiprocess mode, which crashes on start in current images
+	docker run --init --name catalyst_mock -it --rm -v "$$(pwd)/docs/api:/tmp" -p 8000:4010 stoplight/prism mock -m false -h 0.0.0.0 "/tmp/openapi.yaml"
 
 .PHONY: docker-build
 docker-build: ## Build Docker image
-	./scripts/set_metadata.sh
 	docker build --tag kosatnkn/catalyst-test-api:latest .
 
 .PHONY: dep-upgrade-list
@@ -60,6 +69,7 @@ dep-upgrade-list: ## List all upgradable dependencies
 dep-upgrade-all: ## Upgrade all dependencies
 	go get -t -u ./... && go mod tidy
 
+# >>> catalyst-only (removed by new.sh)
 # Releasing
 # This will create a new release tag and push it upstream.
 # The creation of a new tag will trigger the release pipeline and draft a new release in GitHub.
@@ -95,3 +105,4 @@ release: ## Create a new release tag and push it upstream
 	fi; \
 	echo "Creating new tag $$TAG and drafting a new release..."; \
 	git tag --annotate $$TAG --message="Release $$TAG" && git push origin $$TAG
+# <<< catalyst-only

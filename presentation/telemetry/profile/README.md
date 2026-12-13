@@ -2,7 +2,9 @@
 
 An isolated HTTP server exposing Go's `pprof` profiling endpoints and a plain-text runtime stats snapshot. Runs on a dedicated port, separate from the main REST server.
 
-> **Never expose the telemetry port publicly.** Bind it to `localhost` or restrict it at the network level.
+> **Never expose the telemetry port publicly.** The server binds to `127.0.0.1` by default (`telemetry.profiler.host`), so it is only reachable from inside the host or pod. If you change the host, restrict access at the network level.
+>
+> In containers, loopback still works with `kubectl port-forward` (it connects from inside the pod's network namespace) and with `docker exec`. To reach it through `docker run -p 6060:6060`, set the host to `0.0.0.0`.
 
 
 ## Setup
@@ -17,15 +19,19 @@ type Telemetry struct {
 }
 
 type ProfilerConfig struct {
+	// Host is the interface the profiling server binds to.
+	// Defaults to "127.0.0.1" so that the profiler is only reachable from inside the host/pod.
+	// Set it to "0.0.0.0" (or "") to listen on all interfaces (ex: to reach it through `docker run -p`).
+	Host string `mapstructure:"host"`
 	// Port is the port the pprof/metrics HTTP server listens on.
 	// Keep this on a non-public port (e.g. 6060) and never expose it externally.
-	Port int `yaml:"port" validate:"min=80,max=65535"`
+	Port int `mapstructure:"port" validate:"min=80,max=65535"`
 	// Enabled allows the telemetry server to be turned off entirely (e.g. in prod
 	// environments where you rely on an external profiler instead).
-	Enabled bool `yaml:"enabled"`
-	// ReadTimeoutSeconds is the HTTP read timeout for the telemetry server.
+	Enabled bool `mapstructure:"enabled"`
+	// ReadTimeout is the HTTP read timeout for the telemetry server, in seconds.
 	// Keep it high enough for long-running pprof captures (30s CPU profiles, etc.)
-	ReadTimeout int `yaml:"readtimeout"`
+	ReadTimeout int `mapstructure:"readtimeout"`
 }
 ```
 
@@ -45,6 +51,7 @@ Add following to `config.yaml` to enable profiler.
 telemetry:
   profiler:
     enabled: true
+    host: 127.0.0.1
     port: 6060
     readtimeout: 60
 ```
@@ -52,30 +59,35 @@ telemetry:
 | Field | Default | Description |
 |---|---|---|
 | `enabled` | `true` | Set to `false` to disable entirely — lifecycle calls are still safe (no-op) |
+| `host` | `127.0.0.1` | Interface the profiling server binds to. Use `0.0.0.0` to listen on all interfaces |
 | `port` | `6060` | Port the profiling server listens on |
 | `readtimeout` | `60` | HTTP read timeout — keep above your longest expected CPU capture |
 
-### 2. Lifecycle in `main.go`
+### 2. Lifecycle in `main.go` (inside `run`)
 
 ```go
 // start profiling server
 profSrv, err := profile.NewServer(cfg.Telemetry.Profile, ctr)
 if err != nil {
-  msgNPanic(lctx, ctr.Logger, fmt.Errorf("main: error creating profiling server, %w", err).Error())
+  return logErr(lCtx, ctr.Logger, fmt.Errorf("main, run: error creating profiling server, %w", err))
 }
 if err := profSrv.Start(); err != nil {
-  msgNPanic(lctx, ctr.Logger, fmt.Errorf("main: error starting profiling server, %w", err).Error())
+  return logErr(lCtx, ctr.Logger, fmt.Errorf("main, run: error starting profiling server, %w", err))
 }
 defer func() {
-  if err := profSrv.Stop(); err != nil {
-    msgNPanic(lctx, ctr.Logger, fmt.Errorf("main: error stopping profiling server, %w", err).Error())
+  if err := profSrv.Stop(shutdownCtx()); err != nil {
+    retErr = errors.Join(retErr, logErr(lCtx, ctr.Logger, fmt.Errorf("main, run: error stopping profiling server, %w", err)))
   }
 }()
 ```
 
-`Start()` binds the port eagerly — a port conflict surfaces immediately as an error rather than being swallowed in a goroutine. `Stop()` waits up to 65 seconds for in-flight captures to complete before closing.
+`Start()` binds the port eagerly, so a port conflict surfaces immediately as an error rather than being swallowed in a goroutine. If the server stops serving later, the error is delivered through `Err()` and `run` fails the service.
+
+`Stop(ctx)` waits for in-flight captures until the shared `app.wait` shutdown deadline, then forcefully closes remaining connections. A long CPU capture (e.g. `?seconds=30`) running at shutdown is cut off unless `app.wait` is raised above its duration.
 
 ## Endpoints
+
+Only the endpoints below are served. The root (`/`) redirects to `/debug/pprof/`, and any other path returns `404`.
 
 ### `GET /debug/pprof/`
 Index page listing all available profiles. Start here.

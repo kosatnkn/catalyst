@@ -1,7 +1,7 @@
 package infra
 
 import (
-	"errors"
+	"fmt"
 
 	rd "github.com/kosatnkn/catalyst-pkgs/infra/readiness/basic"
 	pg "github.com/kosatnkn/catalyst-pkgs/persistence/postgres"
@@ -30,7 +30,7 @@ func NewResolvedContainer(cfg Config) (*Container, error) {
 
 	// logger
 	if c.Logger, err = lg.NewLoggerJSON(cfg.Log); err != nil {
-		return nil, errors.Join(errors.New("container: error creating logger"), err)
+		return nil, fmt.Errorf("container, NewResolvedContainer: error creating logger, %w", err)
 	}
 
 	// readiness
@@ -39,7 +39,7 @@ func NewResolvedContainer(cfg Config) (*Container, error) {
 
 	// database
 	if c.DBAdapter, err = pg.NewDatabaseAdapterPostgres(cfg.Database); err != nil {
-		return nil, errors.Join(errors.New("container: error creating postgres adapter"), err)
+		return nil, fmt.Errorf("container, NewResolvedContainer: error creating postgres adapter, %w", err)
 	}
 	c.Readiness.RegisterCheckerFn(
 		c.DBAdapter.Identity(), // NOTE: reference the component identifier from one place
@@ -63,7 +63,7 @@ func NewResolvedContainer(cfg Config) (*Container, error) {
 func (c *Container) Destroy() error {
 	err := c.DBAdapter.Destruct()
 	if err != nil {
-		return errors.Join(errors.New("container: error destroying database adapter"), err)
+		return fmt.Errorf("container, Destroy: error destroying database adapter, %w", err)
 	}
 
 	return nil

@@ -1,0 +1,16 @@
+# golangci-lint configuration (https://golangci-lint.run/docs/configuration/file/)
+# Run locally with `make lint`. CI pins the golangci-lint version in `.github/workflows/ci.yml`.
+version: "2"
+
+linters:
+  # errcheck, govet, ineffassign, staticcheck, unused
+  default: standard
+  enable:
+  - gosec
+  exclusions:
+    paths:
+    - graphify-out
+
+formatters:
+  enable:
+  - gofmt

@@ -15,10 +15,10 @@ fi
 
 repo=$(basename "$(git rev-parse --show-toplevel)")
 
-echo "${repo}" > ${work_dir}/metadata/name.txt
+echo "${repo}" > "${work_dir}/metadata/name.txt"
 
 echo "repository: ${repo}
 branch: $(git rev-parse --abbrev-ref HEAD)
 commit: $(git rev-parse --short HEAD)
 release: ${tag}
-time: $(date +"%Y.%m.%d %T (%z)")" > ${work_dir}/metadata/build.txt
+time: $(date +"%Y.%m.%d %T (%z)")" > "${work_dir}/metadata/build.txt"

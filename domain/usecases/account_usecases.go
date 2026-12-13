@@ -6,7 +6,6 @@ import (
 
 	"github.com/kosatnkn/catalyst/v3/domain/boundary"
 	"github.com/kosatnkn/catalyst/v3/domain/entities"
-	"github.com/kosatnkn/catalyst/v3/infra"
 )
 
 // AccountUseCases
@@ -24,12 +23,18 @@ type AccountUseCases struct {
 }
 
 // NewAccountUseCases creates a new instance.
-func NewAccountUseCases(c *infra.Container) *AccountUseCases {
+//
+// NOTE: it takes only `boundary` interfaces, so the domain does not depend on the outer layers.
+// The caller (ex: a controller) pulls the implementations out of the container and passes them in.
+func NewAccountUseCases(tx boundary.DatabaseTx,
+	ready boundary.Readiness,
+	retriever boundary.AccountRetriever,
+	persister boundary.AccountPersister) *AccountUseCases {
 	return &AccountUseCases{
-		tx:        c.DBAdapter,
-		ready:     c.Readiness,
-		retriever: c.AccountRetriever,
-		persister: c.AccountPersister,
+		tx:        tx,
+		ready:     ready,
+		retriever: retriever,
+		persister: persister,
 	}
 }
 
@@ -58,5 +63,16 @@ func (u *AccountUseCases) CreateAccount(ctx context.Context, acc entities.Accoun
 		return u.persister.Create(ctx, acc)
 	})
 
-	return a.(entities.Account), withDBReadinessCheck(u.tx, u.ready, txErr)
+	// run the tx error through the readiness check before using the result,
+	// because WrapInTx returns a nil result whenever it fails
+	if err := withDBReadinessCheck(u.tx, u.ready, txErr); err != nil {
+		return entities.Account{}, err
+	}
+
+	created, ok := a.(entities.Account)
+	if !ok {
+		return entities.Account{}, fmt.Errorf("usecases, CreateAccount: unexpected result type %T", a)
+	}
+
+	return created, nil
 }

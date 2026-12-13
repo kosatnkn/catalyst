@@ -1,7 +1,6 @@
 package rest
 
 import (
-	"context"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
@@ -21,7 +20,10 @@ type accountController struct {
 
 func newAccountController(ctr *infra.Container) *accountController {
 	return &accountController{
-		accounts: usecases.NewAccountUseCases(ctr),
+		accounts: usecases.NewAccountUseCases(ctr.DBAdapter,
+			ctr.Readiness,
+			ctr.AccountRetriever,
+			ctr.AccountPersister),
 	}
 }
 
@@ -41,7 +43,7 @@ func (c *accountController) Get(ctx *gin.Context) {
 	}
 
 	// pass on to the usecase
-	data, err := c.accounts.GetAccounts(context.Background(), filters, paging)
+	data, err := c.accounts.GetAccounts(ctx.Request.Context(), filters, paging)
 	if err != nil {
 		bindErrorToCtx(ctx, err, http.StatusBadRequest)
 		return
@@ -61,16 +63,18 @@ func (c *accountController) Create(ctx *gin.Context) {
 
 	// assign data to account struct
 	a := entities.Account{
-		Owner: reqBody.Owner,
+		Owner:    reqBody.Owner,
+		Currency: reqBody.Currency,
+		Balance:  reqBody.Balance,
 	}
 
 	// pass on to the usecase
-	data, err := c.accounts.CreateAccount(context.Background(), a)
+	data, err := c.accounts.CreateAccount(ctx.Request.Context(), a)
 	if err != nil {
 		bindErrorToCtx(ctx, err, http.StatusBadRequest)
 		return
 	}
 
 	// respond
-	ctx.JSON(http.StatusOK, responseData(data, nil))
+	ctx.JSON(http.StatusCreated, responseData(data, nil))
 }

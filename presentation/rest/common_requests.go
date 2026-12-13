@@ -2,10 +2,16 @@ package rest
 
 import (
 	"encoding/json"
-	"errors"
 	"fmt"
 
 	"github.com/gin-gonic/gin"
+)
+
+// Paging limits.
+// NOTE: maxPageSize bounds how many rows a single request can ask for, adjust it to suit your endpoints.
+const (
+	defaultPageSize = 10
+	maxPageSize     = 100
 )
 
 // paging extracts pagination data from the provided param and send it as a map.
@@ -14,11 +20,13 @@ import (
 //	<url>?paging={"page":1,"size":10}
 //	<url>?paging={"page":1}  // 'size' defaults to 10
 //	<url>?paging={"size":10} // 'page' defaults to 1
+//
+//	'page' must be at least 1 and 'size' must be between 1 and maxPageSize.
 func paging(ctx *gin.Context) (map[string]uint32, error) {
 	// default paging
 	paging := map[string]uint32{
 		"page": 1,
-		"size": 10,
+		"size": defaultPageSize,
 	}
 
 	p := ctx.Query("paging")
@@ -28,15 +36,22 @@ func paging(ctx *gin.Context) (map[string]uint32, error) {
 
 	var pgn map[string]uint32
 	if err := json.Unmarshal([]byte(p), &pgn); err != nil {
-		return paging, errors.Join(errors.New("rest: error unmarshaling 'paging' from query param"), err)
+		return paging, fmt.Errorf("rest, paging: error unmarshaling 'paging' from query param, %w", err)
 	}
 	for k, v := range pgn {
 		switch k {
 		case "page", "size":
 			paging[k] = v
 		default:
-			return paging, fmt.Errorf("rest: invalid key '%s' in paging, only accept 'page', 'size", k)
+			return paging, fmt.Errorf("rest, paging: invalid key '%s' in paging, only accept 'page', 'size'", k)
 		}
+	}
+
+	if paging["page"] < 1 {
+		return paging, fmt.Errorf("rest, paging: invalid 'page' %d in paging, must be at least 1", paging["page"])
+	}
+	if paging["size"] < 1 || paging["size"] > maxPageSize {
+		return paging, fmt.Errorf("rest, paging: invalid 'size' %d in paging, must be between 1 and %d", paging["size"], maxPageSize)
 	}
 
 	return paging, nil
@@ -56,7 +71,7 @@ func filters(ctx *gin.Context) (map[string]any, error) {
 	}
 
 	if err := json.Unmarshal([]byte(f), &filters); err != nil {
-		return filters, errors.Join(errors.New("rest: error unmarshaling filters from query param"), err)
+		return filters, fmt.Errorf("rest, filters: error unmarshaling 'filters' from query param, %w", err)
 	}
 
 	return filters, nil
@@ -64,7 +79,8 @@ func filters(ctx *gin.Context) (map[string]any, error) {
 
 // accountRequest maps account details sent in the request payload.
 type accountRequest struct {
-	Owner    string  `json:"owner" binding:"required"`
-	Currency string  `json:"currency"`
+	Owner string `json:"owner" binding:"required"`
+	// a 3 letter currency code (ex: USD)
+	Currency string  `json:"currency" binding:"required,len=3"`
 	Balance  float32 `json:"balance"`
 }

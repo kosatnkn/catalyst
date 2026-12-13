@@ -85,15 +85,15 @@ chmod +x new_from_v3.4.1.sh
 > The script can handle version information in the module name when inferring the directory name. For example, both `example.com/dummyuser/sampler` and `example.com/dummyuser/sampler/v2` will produce `sampler` as the directory name.
 
 ### 3.2. Understanding How it Works
-The best place to start how a microservice based on Catalyst works is the `main.go` file and the `main` function.
+The best place to start how a microservice based on Catalyst works is the `main.go` file and the `run` function (called by `main`).
 
-You can easily identify how the microservice starts up and shuts down by going through the `main` function in execution order.
+You can easily identify how the microservice starts up and shuts down by going through the `run` function in execution order.
 
 By default it will,
 - Parse all configurations in to the `infra.Config` struct.
 - Resolve the container.
 - Start components in the **Presentation** layer. By default this is the `REST` server, you can additionally place components like a `WebSocket` server, a `GRPC` server or `GraphQL` server, etc. here depending on your need. If you are planning to configure custom `Telemetry` server that too can go here.
-- Block the `main` function using a channel that waits for interrupt signals.
+- Block the `run` function until an interrupt signal is received or a server fails. On failure, `run` returns the error after tearing everything down and the service exits with code 1.
 
 ### 3.3. Configuration
 You can provide configurations in one of two ways. Using a `config.yaml` file or using environment variables.
@@ -106,7 +106,7 @@ The structure of the `config.yaml` file depends on the structure of the `Config`
 #### 3.2.2. Configure Using Environment Variables
 > NOTE: When using environment variables it will override values read from the `config.yaml` file.
 
-To avoid conflicts environment variables used are prefixed. The prefix to use is configurable (see `config.Settings` used in the `main` function in `main.go`).
+To avoid conflicts environment variables used are prefixed. The prefix to use is configurable (see `confSettings` in `main.go`).
 
 Names of environment variables too depends on the structure of the `Config` struct in `./infra/config.go` file. You can find an example usage in the `Makefile`s `run-with-env` section.
 
@@ -126,9 +126,10 @@ The readiness updater keeps track of the state of critical components of the ser
 This can be used by readiness probes (i.e. in Kubernetes) to assess the health of the service.
 
 The implementation is straightforward.
-- The readiness updater is defined in `./infra/readiness.go`.
+- The readiness updater comes from `github.com/kosatnkn/catalyst-pkgs` (`infra/readiness/basic`), behind the `Readiness` interface in `./infra/contracts.go`.
 - It is loaded and configured while resolving the IoC container, you can find inline comments describing the process.
 - The created readiness object can be passed to other objects so that the central readiness state can be updated from within those objects. A sample update flow is written in `./persistence/postgres/account_retriever_postgres.go` which updates the readiness of the database adapter.
+- The service's own component, named after `app.name`, tracks the lifecycle of the service itself. It turns ready once every server has started, and not ready as soon as a terminate signal is received. The service then keeps serving for `app.drain` (set it to about `5s` in Kubernetes) so that the orchestrator stops routing new requests to it before it shuts down.
 
 ### 3.6 Profiler
 The profiling server exposes Go's `pprof` endpoints on a dedicated internal port, separate from the main REST server. It covers CPU usage, heap snapshots, goroutine traces, and allocation profiles.
@@ -137,5 +138,43 @@ This enables both live capture via `go tool pprof` and a quick plain-text runtim
 by accessing `/debug/stats` endpoint i.e. (http://localhost:6060/debug/stats).
 
 The server is lifecycle-managed identically to other servers in the service (Start/Stop) and can be disabled entirely via config with no code changes required.
+It binds to `127.0.0.1` by default, so it is not reachable from outside the host or pod unless `telemetry.profiler.host` is changed.
+
+> **NOTE:** The server only serves the following paths. The root (`/`) redirects to `/debug/pprof/`.
+> - `/debug/pprof/`: index of all available profiles (http://127.0.0.1:6060/debug/pprof/)
+> - `/debug/stats`: plain-text runtime stats snapshot (http://127.0.0.1:6060/debug/stats)
 
 [More details here](./presentation/telemetry/profile/README.md)
+
+### 3.7 AI Coding Agents
+Project instructions for AI coding agents live in [`AGENTS.md`](./AGENTS.md), following the open [AGENTS.md](https://agents.md) convention. It is the single source of truth, and tool-specific files should only point to it instead of duplicating its content.
+
+Tool-specific config is personal, so keep it out of commits. `CLAUDE.md`, `CLAUDE.local.md` and `.claude/` are already gitignored. For other tools, prefer their user-level config, or add their local files to `.gitignore`.
+
+| Agent | Reads `AGENTS.md` natively | Setup |
+|---|---|---|
+| OpenAI Codex | Yes | None |
+| Cursor | Yes | None |
+| GitHub Copilot | Yes | None for the Copilot coding agent. In VS Code, make sure the `chat.useAgentsMdFile` setting is enabled |
+| Claude Code | No (reads `CLAUDE.md`) | Create `CLAUDE.md` with an import (see below) |
+| Gemini CLI | No (reads `GEMINI.md`) | Point its context file setting at `AGENTS.md` (see below) |
+
+Other agents that follow the convention (e.g. Zed, Windsurf, Jules, Amp) should also pick up `AGENTS.md` without any setup.
+
+#### Claude Code
+Create a `CLAUDE.md` in the project root that imports `AGENTS.md`:
+```shell
+echo "@AGENTS.md" > CLAUDE.md
+```
+Add any Claude-specific instructions below the import line. Put personal notes in `CLAUDE.local.md`.
+
+#### Gemini CLI
+Add the following to `~/.gemini/settings.json` (user-level), or to `.gemini/settings.json` in the project:
+```json
+{
+  "context": {
+    "fileName": ["AGENTS.md", "GEMINI.md"]
+  }
+}
+```
+

@@ -6,30 +6,52 @@ on:
   pull_request:
     branches: [ main ]
 
+permissions:
+  contents: read
+
+# NOTE: `metadata/read.go` embeds generated (gitignored) files, so nothing in the module compiles until
+# `metadata/set_metadata.sh` has run. The make targets run it themselves, the lint job runs it explicitly.
 jobs:
-  # TODO: separate build and test jobs
-  # TODO: do a matrix build for alpine
-  # TODO: check and update to latest action versions
-  build:
-    name: Build
+  lint:
+    name: Lint
     runs-on: ubuntu-latest
     steps:
+    - name: Checkout code
+      uses: actions/checkout@v7
 
     - name: Set up Go
-      uses: actions/setup-go@v5
+      uses: actions/setup-go@v7
       with:
-        go-version: '1.26'
+        go-version-file: go.mod
         check-latest: true
 
+    - name: Generate metadata
+      run: ./metadata/set_metadata.sh "$(pwd)"
+
+    - name: Vet
+      run: go vet ./...
+
+    - name: Lint
+      uses: golangci/golangci-lint-action@v9
+      with:
+        # pinned so that a new golangci-lint release can not break the build on its own
+        version: v2.16.0
+
+  test:
+    name: Test
+    runs-on: ubuntu-latest
+    steps:
     - name: Checkout code
-      uses: actions/checkout@v5
+      uses: actions/checkout@v7
+
+    - name: Set up Go
+      uses: actions/setup-go@v7
+      with:
+        go-version-file: go.mod
+        check-latest: true
 
     - name: Create config files
-      run: |
-        cp config.example.yaml config.yaml
-
-    - name: Build
-      run: make build
+      run: cp config.example.yaml config.yaml
 
     - name: Test
       run: make test
@@ -38,3 +60,23 @@ jobs:
       uses: shogo82148/actions-goveralls@v1
       with:
         path-to-profile: cover.out
+
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v7
+
+    - name: Set up Go
+      uses: actions/setup-go@v7
+      with:
+        go-version-file: go.mod
+        check-latest: true
+
+    - name: Build
+      run: make build
+
+    # the Docker image is the alpine build (see Dockerfile)
+    - name: Build Docker image
+      run: docker build --tag catalyst:ci .
