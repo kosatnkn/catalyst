@@ -127,14 +127,14 @@ paths:
                       $ref: "#/components/schemas/Account"
               example:
                 data:
-                - ID: 1
-                  Owner: alice
-                  Currency: USD
-                  Balance: 10.5
-                - ID: 2
-                  Owner: bob
-                  Currency: EUR
-                  Balance: 0
+                - id: 1
+                  owner: alice
+                  currency: USD
+                  balance: 10.5
+                - id: 2
+                  owner: bob
+                  currency: EUR
+                  balance: 0
         "400":
           description: The accounts could not be retrieved (ex. an unsupported filter, or a database error).
           content:
@@ -180,10 +180,10 @@ paths:
                     $ref: "#/components/schemas/Account"
               example:
                 data:
-                  ID: 1
-                  Owner: alice
-                  Currency: USD
-                  Balance: 10.5
+                  id: 1
+                  owner: alice
+                  currency: USD
+                  balance: 10.5
         "400":
           description: The account could not be created (ex. an account already exists for the owner).
           content:
@@ -278,25 +278,24 @@ components:
 
     Account:
       type: object
-      description: |
-        An account. The field names are capitalized because the `entities.Account` struct has no `json` tags.
+      description: An account.
       required:
-      - ID
-      - Owner
-      - Currency
-      - Balance
+      - id
+      - owner
+      - currency
+      - balance
       properties:
-        ID:
+        id:
           type: integer
           format: int32
           minimum: 1
-        Owner:
+        owner:
           type: string
-        Currency:
+        currency:
           type: string
           minLength: 3
           maxLength: 3
-        Balance:
+        balance:
           type: number
           format: float
 
