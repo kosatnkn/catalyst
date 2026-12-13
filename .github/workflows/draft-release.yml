@@ -11,7 +11,7 @@ jobs:
 
     steps:
     - name: Checkout code (${{ github.ref_name }})
-      uses: actions/checkout@v5
+      uses: actions/checkout@v7
 
     - name: Create 'new_from_${{ github.ref_name }}.sh'
       run: |
@@ -19,7 +19,7 @@ jobs:
         sed -i "s|<ph_ref>|${{ github.ref_name }}|g" "new_from_${{ github.ref_name }}.sh"
 
     - name: Create draft (${{ github.ref_name }})
-      uses: softprops/action-gh-release@v2
+      uses: softprops/action-gh-release@v3
       with:
         draft: true
         name: ${{ github.ref_name }}

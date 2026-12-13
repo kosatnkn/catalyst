@@ -3,6 +3,7 @@ package profile
 import (
 	"context"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	// NOTE: importing pprof also registers its handlers on http.DefaultServeMux (in its init) and that cannot be
@@ -10,6 +11,7 @@ import (
 	"net/http/pprof"
 	"runtime"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/kosatnkn/catalyst/v3/infra"
@@ -134,30 +136,36 @@ func runtimeStatsHandler(w http.ResponseWriter, _ *http.Request) {
 	var m runtime.MemStats
 	runtime.ReadMemStats(&m)
 
-	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-	fmt.Fprintf(w, "goroutines     : %d\n", runtime.NumGoroutine())
-	fmt.Fprintf(w, "num_cpu        : %d\n", runtime.NumCPU())
-	fmt.Fprintf(w, "gomaxprocs     : %d\n", runtime.GOMAXPROCS(0))
-	fmt.Fprintln(w, "---")
-	fmt.Fprintf(w, "heap_alloc_mb  : %.2f\n", mbf(m.HeapAlloc))     // live heap objects
-	fmt.Fprintf(w, "heap_sys_mb    : %.2f\n", mbf(m.HeapSys))       // reserved from OS
-	fmt.Fprintf(w, "heap_inuse_mb  : %.2f\n", mbf(m.HeapInuse))     // spans with objects
-	fmt.Fprintf(w, "heap_idle_mb   : %.2f\n", mbf(m.HeapIdle))      // spans returned/waiting
-	fmt.Fprintf(w, "heap_released_mb: %.2f\n", mbf(m.HeapReleased)) // returned to OS
-	fmt.Fprintf(w, "stack_inuse_mb : %.2f\n", mbf(m.StackInuse))
-	fmt.Fprintf(w, "sys_total_mb   : %.2f\n", mbf(m.Sys))
-	fmt.Fprintln(w, "---")
-	fmt.Fprintf(w, "total_alloc_mb : %.2f\n", mbf(m.TotalAlloc)) // cumulative, ever-growing
-	fmt.Fprintf(w, "mallocs        : %d\n", m.Mallocs)
-	fmt.Fprintf(w, "frees          : %d\n", m.Frees)
-	fmt.Fprintln(w, "---")
-	fmt.Fprintf(w, "gc_runs        : %d\n", m.NumGC)
-	fmt.Fprintf(w, "gc_forced      : %d\n", m.NumForcedGC)
+	// NOTE: built in memory and written once, so there is a single write error to deal with
+	var b strings.Builder
+	fmt.Fprintf(&b, "goroutines     : %d\n", runtime.NumGoroutine())
+	fmt.Fprintf(&b, "num_cpu        : %d\n", runtime.NumCPU())
+	fmt.Fprintf(&b, "gomaxprocs     : %d\n", runtime.GOMAXPROCS(0))
+	fmt.Fprintln(&b, "---")
+	fmt.Fprintf(&b, "heap_alloc_mb  : %.2f\n", mbf(m.HeapAlloc))     // live heap objects
+	fmt.Fprintf(&b, "heap_sys_mb    : %.2f\n", mbf(m.HeapSys))       // reserved from OS
+	fmt.Fprintf(&b, "heap_inuse_mb  : %.2f\n", mbf(m.HeapInuse))     // spans with objects
+	fmt.Fprintf(&b, "heap_idle_mb   : %.2f\n", mbf(m.HeapIdle))      // spans returned/waiting
+	fmt.Fprintf(&b, "heap_released_mb: %.2f\n", mbf(m.HeapReleased)) // returned to OS
+	fmt.Fprintf(&b, "stack_inuse_mb : %.2f\n", mbf(m.StackInuse))
+	fmt.Fprintf(&b, "sys_total_mb   : %.2f\n", mbf(m.Sys))
+	fmt.Fprintln(&b, "---")
+	fmt.Fprintf(&b, "total_alloc_mb : %.2f\n", mbf(m.TotalAlloc)) // cumulative, ever-growing
+	fmt.Fprintf(&b, "mallocs        : %d\n", m.Mallocs)
+	fmt.Fprintf(&b, "frees          : %d\n", m.Frees)
+	fmt.Fprintln(&b, "---")
+	fmt.Fprintf(&b, "gc_runs        : %d\n", m.NumGC)
+	fmt.Fprintf(&b, "gc_forced      : %d\n", m.NumForcedGC)
 	if m.NumGC > 0 {
-		lastPause := time.Duration(m.PauseNs[(m.NumGC+255)%256])
-		fmt.Fprintf(w, "gc_last_pause  : %s\n", lastPause)
+		lastPause := time.Duration(m.PauseNs[(m.NumGC+255)%256]) //nolint:gosec // G115: a GC pause in ns can not exceed int64 (~292 years)
+		fmt.Fprintf(&b, "gc_last_pause  : %s\n", lastPause)
 	}
-	fmt.Fprintf(w, "next_gc_mb     : %.2f\n", mbf(m.NextGC))
+	fmt.Fprintf(&b, "next_gc_mb     : %.2f\n", mbf(m.NextGC))
+
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	// a failed write means the client has gone away, there is nothing left to do
+	_, _ = io.WriteString(w, b.String())
 }
 
+// mbf converts a byte count to mebibytes (MiB, 1024 * 1024 bytes) as a float, for the `*_mb` lines in `/debug/stats`.
 func mbf(b uint64) float64 { return float64(b) / 1024 / 1024 }

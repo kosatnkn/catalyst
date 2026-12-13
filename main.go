@@ -94,7 +94,7 @@ func run() (retErr error) {
 	var stopCancel context.CancelFunc
 	shutdownCtx := func() context.Context {
 		if stopCtx == nil {
-			stopCtx, stopCancel = context.WithTimeout(context.Background(), wait)
+			stopCtx, stopCancel = context.WithTimeout(context.Background(), wait) //nolint:gosec // G118: stopCancel is called by the defer below
 		}
 		return stopCtx
 	}

@@ -42,8 +42,15 @@ run-in-docker: docker-build
 	docker run --name catalyst-test-api --rm -p 8000:8000 kosatnkn/catalyst-test-api:latest
 
 .PHONY: test
-test: ## Run tests
-	go test -covermode=count -coverpkg=./... -coverprofile=cover.out ./...
+test: ## Run tests with the race detector
+	@./metadata/set_metadata.sh $$(pwd) \
+	&& go test -race -covermode=atomic -coverpkg=./... -coverprofile=cover.out ./...
+
+.PHONY: lint
+lint: ## Run go vet and golangci-lint (needs golangci-lint v2, https://golangci-lint.run/docs/welcome/install/)
+	@./metadata/set_metadata.sh $$(pwd) \
+	&& go vet ./... \
+	&& golangci-lint run ./...
 
 .PHONY: mock
 mock: ## Spin up a mock API using the OpenAPI document

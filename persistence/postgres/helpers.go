@@ -24,12 +24,14 @@ func withPagination(query string, paging map[string]uint32) string {
 // whereRegex matches a `WHERE` keyword in a query (case insensitive).
 //
 // NOTE: compiled once at package init instead of on every appendToQuery call.
-var whereRegex = regexp.MustCompile(`(?i)\bWHERE\b`)
+var whereRegex = regexp.MustCompile(`(?i)\bWHERE\b`) //nolint:unused // kept for appendToQuery
 
 // appendToQuery appends the queryPart to the query using the joiner.
+//
+//nolint:unused // kept as a query building helper for persistence implementations
 func appendToQuery(query, joiner, queryPart string) (string, error) {
 	// the joiner should be either `AND` or `OR`
-	if !(joiner == `AND` || joiner == `OR`) {
+	if joiner != `AND` && joiner != `OR` {
 		return "", fmt.Errorf(`postgres, appendToQuery: joiner should be either 'AND' or 'OR'`)
 	}
 
@@ -42,6 +44,8 @@ func appendToQuery(query, joiner, queryPart string) (string, error) {
 }
 
 // countQuery returns the query wrapped in a count query.
+//
+//nolint:unused // kept as a query building helper for persistence implementations
 func countQuery(query string) string {
 	return fmt.Sprintf(`SELECT COUNT(*) AS c FROM (%s) AS q`, query)
 }
