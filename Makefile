@@ -53,8 +53,9 @@ lint: ## Run go vet and golangci-lint (needs golangci-lint v2, https://golangci-
 	&& golangci-lint run ./...
 
 .PHONY: mock
-mock: ## Spin up a mock API using the OpenAPI document
-	docker run --init --name catalyst_mock -it --rm -v $$(pwd)/docs/api:/tmp -p 8000:4010 stoplight/prism mock -h 0.0.0.0 "/tmp/openapi.yaml"
+mock: ## Spin up a mock API using the OpenAPI document (docs/api/openapi.yaml) on port 8000
+# NOTE: '-m false' turns off Prism's multiprocess mode, which crashes on start in current images
+	docker run --init --name catalyst_mock -it --rm -v "$$(pwd)/docs/api:/tmp" -p 8000:4010 stoplight/prism mock -m false -h 0.0.0.0 "/tmp/openapi.yaml"
 
 .PHONY: docker-build
 docker-build: ## Build Docker image

@@ -1,0 +1,310 @@
+openapi: 3.1.0
+info:
+  title: Catalyst
+  version: 3.0.0
+  description: |
+    REST API of the service, served on `rest.port` (default `8000`).
+
+    The `/accounts` endpoints belong to the demo account feature. They need the `account` table
+    from `persistence/postgres/schema.sql`.
+
+    Run `make mock` to serve a mock of this API on `http://localhost:8000`.
+servers:
+- url: http://localhost:8000
+tags:
+- name: info
+  description: Service information and probes
+- name: accounts
+  description: Demo account feature
+
+paths:
+  /:
+    get:
+      tags:
+      - info
+      summary: Service information
+      operationId: getInfo
+      responses:
+        "200":
+          description: Name, build information and purpose of the service.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    $ref: "#/components/schemas/Info"
+
+  /healthz:
+    get:
+      tags:
+      - info
+      summary: Liveness probe
+      description: Always returns `ok` while the process is serving requests.
+      operationId: getHealth
+      responses:
+        "200":
+          description: The service is alive.
+          content:
+            text/plain:
+              schema:
+                type: string
+              example: ok
+
+  /readyz:
+    get:
+      tags:
+      - info
+      summary: Readiness probe
+      description: |
+        Reports the readiness of every component. Returns `503` while any component is not ready,
+        and also while the service drains after a terminate signal (`app.drain`).
+      operationId: getReady
+      responses:
+        "200":
+          description: Every component is ready.
+          content:
+            text/plain:
+              schema:
+                type: string
+              example: "ready: [postgres: true, catalyst: true]"
+        "503":
+          description: At least one component is not ready.
+          content:
+            text/plain:
+              schema:
+                type: string
+              example: "not ready: [postgres: false, catalyst: true]"
+
+  /accounts:
+    get:
+      tags:
+      - accounts
+      summary: List accounts
+      operationId: getAccounts
+      parameters:
+      - name: paging
+        in: query
+        required: false
+        description: |
+          Paging as a JSON object, ex: `{"page":1,"size":10}`.
+          `page` defaults to `1` and must be at least `1`. `size` defaults to `10` and must be between `1` and `100`.
+          Any other key is rejected.
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Paging"
+            example:
+              page: 1
+              size: 10
+      - name: filters
+        in: query
+        required: false
+        description: |
+          Filters as a JSON object, ex: `{"owner":"alice"}`. Both filters are exact matches.
+          Any other key is rejected.
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AccountFilters"
+            example:
+              owner: alice
+      responses:
+        "200":
+          description: The accounts that match the filters, ordered by id.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Account"
+              example:
+                data:
+                - ID: 1
+                  Owner: alice
+                  Currency: USD
+                  Balance: 10.5
+                - ID: 2
+                  Owner: bob
+                  Currency: EUR
+                  Balance: 0
+        "400":
+          description: The accounts could not be retrieved (ex. an unsupported filter, or a database error).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                error: "postgres, Get: unsupported filter 'name', only accept 'owner', 'currency'"
+        "422":
+          description: "`paging` or `filters` is not valid JSON, or `paging` is out of range."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                error: "rest, paging: invalid 'size' 500 in paging, must be between 1 and 100"
+    post:
+      tags:
+      - accounts
+      summary: Create an account
+      operationId: createAccount
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AccountRequest"
+            example:
+              owner: alice
+              currency: USD
+              balance: 10.5
+      responses:
+        "201":
+          description: The created account, with the id assigned by the database.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    $ref: "#/components/schemas/Account"
+              example:
+                data:
+                  ID: 1
+                  Owner: alice
+                  Currency: USD
+                  Balance: 10.5
+        "400":
+          description: The account could not be created (ex. an account already exists for the owner).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                error: account already exists
+        "422":
+          description: The request body is not valid.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                error: "Key: 'accountRequest.Currency' Error:Field validation for 'Currency' failed on the 'required' tag"
+
+components:
+  schemas:
+    Info:
+      type: object
+      required:
+      - name
+      - version
+      - purpose
+      properties:
+        name:
+          type: string
+          description: Name of the repository the service was built from.
+          example: catalyst
+        version:
+          type: array
+          description: "Build information, one `key: value` entry per line."
+          items:
+            type: string
+          example:
+          - "repository: catalyst"
+          - "branch: main"
+          - "commit: 2bdbc44"
+          - "release: v3.6.0"
+          - "time: 2026.12.13 08:23:26 (+0530)"
+        purpose:
+          type: string
+          description: Contents of `metadata.txt`.
+          example: Go Clean Architecture Template
+
+    Paging:
+      type: object
+      additionalProperties: false
+      properties:
+        page:
+          type: integer
+          minimum: 1
+          default: 1
+        size:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 10
+
+    AccountFilters:
+      type: object
+      additionalProperties: false
+      properties:
+        owner:
+          type: string
+          description: Exact owner name.
+        currency:
+          type: string
+          description: Exact currency code.
+
+    AccountRequest:
+      type: object
+      required:
+      - owner
+      - currency
+      properties:
+        owner:
+          type: string
+          description: Owner of the account, one account per owner.
+          minLength: 1
+        currency:
+          type: string
+          description: A 3 letter currency code.
+          minLength: 3
+          maxLength: 3
+          example: USD
+        balance:
+          type: number
+          format: float
+          default: 0
+
+    Account:
+      type: object
+      description: |
+        An account. The field names are capitalized because the `entities.Account` struct has no `json` tags.
+      required:
+      - ID
+      - Owner
+      - Currency
+      - Balance
+      properties:
+        ID:
+          type: integer
+          format: int32
+          minimum: 1
+        Owner:
+          type: string
+        Currency:
+          type: string
+          minLength: 3
+          maxLength: 3
+        Balance:
+          type: number
+          format: float
+
+    Error:
+      type: object
+      required:
+      - error
+      properties:
+        error:
+          type: string
+          description: The error message, flattened to a single line.
