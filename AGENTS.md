@@ -6,7 +6,7 @@ Guidance for AI coding agents working in this repository.
 
 Catalyst (module `github.com/kosatnkn/catalyst/v3`) is a **Clean Architecture microservice template** in Go, not a library. Users don't import it; they generate a new project from it with `new.sh`, which downloads a release tarball and `sed`-replaces every occurrence of `github.com/kosatnkn/catalyst/v3` with their own module path. So:
 - Keep the module path written out in full in source files, because the rewrite is a plain text substitution.
-- The account feature (`entities/account.go`, `usecases/account_usecases.go`, `persistence/postgres/*`, `rest/controller_account.go`) is **demo code**. It shows the pattern end to end and isn't meant to be complete or correct. For example, the SQL in `account_retriever_postgres.go` is illustrative.
+- The account feature (`entities/account.go`, `usecases/account_usecases.go`, `persistence/postgres/*`, `rest/controller_account.go`) is **demo code**. It shows the pattern end to end and isn't meant to be a complete feature, but it does work against the table in `persistence/postgres/schema.sql`. Keep it working: values always go in as named parameters (`?name`), never written into the query, and the mappers read the types the driver returns (`int64`, `float64`, `string`).
 - Reusable building blocks (logger, config parser, Postgres adapter, readiness) live in the separate repo `github.com/kosatnkn/catalyst-pkgs`, not here.
 
 ## Commands

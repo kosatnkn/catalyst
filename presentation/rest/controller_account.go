@@ -60,7 +60,9 @@ func (c *accountController) Create(ctx *gin.Context) {
 
 	// assign data to account struct
 	a := entities.Account{
-		Owner: reqBody.Owner,
+		Owner:    reqBody.Owner,
+		Currency: reqBody.Currency,
+		Balance:  reqBody.Balance,
 	}
 
 	// pass on to the usecase
@@ -71,5 +73,5 @@ func (c *accountController) Create(ctx *gin.Context) {
 	}
 
 	// respond
-	ctx.JSON(http.StatusOK, responseData(data, nil))
+	ctx.JSON(http.StatusCreated, responseData(data, nil))
 }

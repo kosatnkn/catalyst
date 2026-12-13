@@ -79,7 +79,8 @@ func filters(ctx *gin.Context) (map[string]any, error) {
 
 // accountRequest maps account details sent in the request payload.
 type accountRequest struct {
-	Owner    string  `json:"owner" binding:"required"`
-	Currency string  `json:"currency"`
+	Owner string `json:"owner" binding:"required"`
+	// a 3 letter currency code (ex: USD)
+	Currency string  `json:"currency" binding:"required,len=3"`
 	Balance  float32 `json:"balance"`
 }
