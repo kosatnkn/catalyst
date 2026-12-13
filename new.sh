@@ -64,6 +64,12 @@ prompt_yes_no() {
   done
 }
 
+# remove the project dir created by this script, so that the script can be re-run
+# NOTE: only called before anything else is done in the project dir (ex: a failed download)
+remove_project_dir() {
+  cd "${WORKING_DIR}" && rm -rf "${PROJECT_DIR}"
+}
+
 # safety gate: halt if not inside the project dir
 # NOTE: guards every destructive step (rm, sed -i, file writes)
 ensure_in_project_dir() {
@@ -139,6 +145,8 @@ fi
 
 msg_ongoing "Switching to working directory '${WORKING_DIR}'..."
 cd "${WORKING_DIR}"
+# NOTE: made absolute, so that it still points to the same dir after changing in to the project dir
+WORKING_DIR="$(pwd)"
 msg_done
 
 msg_ongoing "Creating project directory '${PROJECT_DIR}' in '${WORKING_DIR}'..."
@@ -155,14 +163,27 @@ cd "${PROJECT_DIR}"
 PROJECT_PATH="$(pwd)"
 
 # get source
-msg_ongoing "Copying files from '${CATALYST_BASE}' to '$(pwd)'..."
+# NOTE: downloaded to a temp file first, so that a failed or partial download never reaches tar,
+# and so that curl can retry safely (a retry while writing to a pipe can send duplicate data in to tar)
+ARCHIVE="$(mktemp)"
+trap 'rm -f "${ARCHIVE}"' EXIT
+
+msg_ongoing "Downloading '${CATALYST_REF}' from '${CATALYST_BASE}'..."
 ensure_in_project_dir
 # NOTE: '--fail' makes curl exit with an error on an HTTP error (ex: 404 for an unknown ref)
-# instead of piping the error page in to tar
-if ! curl --fail --silent --show-error --location "${CATALYST_BASE}/archive/${CATALYST_REF}.tar.gz" | tar --extract --gzip --strip-components=1; then
+# instead of saving the error page as the archive
+if ! curl --fail --silent --show-error --location --retry 3 --output "${ARCHIVE}" "${CATALYST_BASE}/archive/${CATALYST_REF}.tar.gz"; then
   msg_err "Could not download '${CATALYST_REF}' from '${CATALYST_BASE}'"
-  # remove the project dir created above so that the script can be re-run
-  cd "${WORKING_DIR}" && rm -rf "${PROJECT_DIR}"
+  remove_project_dir
+  exit 1
+fi
+msg_done
+
+msg_ongoing "Extracting files to '$(pwd)'..."
+ensure_in_project_dir
+if ! tar --extract --gzip --strip-components=1 --file "${ARCHIVE}"; then
+  msg_err "Could not extract the archive of '${CATALYST_REF}'"
+  remove_project_dir
   exit 1
 fi
 msg_done
@@ -209,13 +230,15 @@ done
 # create necessary files
 msg_ongoing "Creating 'README.md'..."
 ensure_in_project_dir
-echo -e "# ${PROJECT_DIR}
+# NOTE: a heredoc, so that the double quotes in the HTML are kept as they are
+cat > README.md <<EOF
+# ${PROJECT_DIR}
 
 TODO: Add content
 
 ---
 <img src="docs/img/catalyst_logo.svg" alt="catalyst" width="14"/>&nbsp;Based on [kosatnkn/catalyst](https://github.com/kosatnkn/catalyst) (${CATALYST_REF})
-" > README.md
+EOF
 msg_done
 
 msg_complete
